@@ -57,6 +57,6 @@ def test_load_config_past_sprints(monkeypatch):
 
 def test_load_config_team_override(monkeypatch):
     set_env(monkeypatch)
-    monkeypatch.setenv("AZURE_DEVOPS_TEAM_MyProject", "Custom Team")
+    monkeypatch.setenv("AZURE_DEVOPS_TEAM_MYPROJECT", "Custom Team")
     config = load_config()
     assert config.team_overrides.get("MYPROJECT") == "Custom Team"
