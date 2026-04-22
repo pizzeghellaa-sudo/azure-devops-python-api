@@ -140,11 +140,8 @@ def test_fetch_sprint_summaries_returns_summaries():
     mock_wit_client = MagicMock()
     mock_wit_client.get_work_items.return_value = [raw_item]
 
-    mock_connection = MagicMock()
-    mock_connection.clients.get_work_client.return_value = mock_work_client
-    mock_connection.clients.get_work_item_tracking_client.return_value = mock_wit_client
-
-    with patch("azure_sprint_stats.fetcher.Connection", return_value=mock_connection):
+    with patch("azure_sprint_stats.fetcher.WorkClient", return_value=mock_work_client), \
+         patch("azure_sprint_stats.fetcher.WorkItemTrackingClient", return_value=mock_wit_client):
         summaries = fetch_sprint_summaries(config)
 
     assert len(summaries) == 1
@@ -159,11 +156,8 @@ def test_fetch_sprint_summaries_skips_project_with_no_active_sprint(caplog):
     mock_work_client = MagicMock()
     mock_work_client.get_team_iterations.return_value = []
 
-    mock_connection = MagicMock()
-    mock_connection.clients.get_work_client.return_value = mock_work_client
-    mock_connection.clients.get_work_item_tracking_client.return_value = MagicMock()
-
-    with patch("azure_sprint_stats.fetcher.Connection", return_value=mock_connection):
+    with patch("azure_sprint_stats.fetcher.WorkClient", return_value=mock_work_client), \
+         patch("azure_sprint_stats.fetcher.WorkItemTrackingClient", return_value=MagicMock()):
         with caplog.at_level(logging.WARNING):
             summaries = fetch_sprint_summaries(config)
 
@@ -189,11 +183,8 @@ def test_fetch_sprint_summaries_paginates_over_200_items():
     mock_wit_client = MagicMock()
     mock_wit_client.get_work_items.side_effect = [raw_items_page1, raw_items_page2]
 
-    mock_connection = MagicMock()
-    mock_connection.clients.get_work_client.return_value = mock_work_client
-    mock_connection.clients.get_work_item_tracking_client.return_value = mock_wit_client
-
-    with patch("azure_sprint_stats.fetcher.Connection", return_value=mock_connection):
+    with patch("azure_sprint_stats.fetcher.WorkClient", return_value=mock_work_client), \
+         patch("azure_sprint_stats.fetcher.WorkItemTrackingClient", return_value=mock_wit_client):
         summaries = fetch_sprint_summaries(config)
 
     assert mock_wit_client.get_work_items.call_count == 2

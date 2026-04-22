@@ -1,5 +1,6 @@
 import os
 import pytest
+from unittest.mock import patch
 from azure_sprint_stats.config import load_config, Config
 
 
@@ -19,15 +20,17 @@ def set_env(monkeypatch, **kwargs):
 def test_load_config_raises_when_pat_missing(monkeypatch):
     monkeypatch.delenv("AZURE_DEVOPS_PAT", raising=False)
     monkeypatch.setenv("AZURE_DEVOPS_ORG_URL", "https://dev.azure.com/myorg")
-    with pytest.raises(ValueError, match="AZURE_DEVOPS_PAT"):
-        load_config()
+    with patch("azure_sprint_stats.config.load_dotenv"):
+        with pytest.raises(ValueError, match="AZURE_DEVOPS_PAT"):
+            load_config()
 
 
 def test_load_config_raises_when_org_url_missing(monkeypatch):
     monkeypatch.setenv("AZURE_DEVOPS_PAT", "test-pat")
     monkeypatch.delenv("AZURE_DEVOPS_ORG_URL", raising=False)
-    with pytest.raises(ValueError, match="AZURE_DEVOPS_ORG_URL"):
-        load_config()
+    with patch("azure_sprint_stats.config.load_dotenv"):
+        with pytest.raises(ValueError, match="AZURE_DEVOPS_ORG_URL"):
+            load_config()
 
 
 def test_load_config_parses_projects(monkeypatch):
@@ -42,7 +45,8 @@ def test_load_config_defaults(monkeypatch):
     monkeypatch.delenv("AZURE_DEVOPS_PAST_SPRINTS", raising=False)
     monkeypatch.delenv("AZURE_DEVOPS_OUTPUT_DIR", raising=False)
     monkeypatch.delenv("AZURE_DEVOPS_FORMATS", raising=False)
-    config = load_config()
+    with patch("azure_sprint_stats.config.load_dotenv"):
+        config = load_config()
     assert config.projects == []
     assert config.past_sprints == 0
     assert config.output_dir == "./output"

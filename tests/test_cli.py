@@ -56,8 +56,9 @@ def test_parse_args_output():
 def test_main_exits_1_when_config_raises(monkeypatch):
     monkeypatch.delenv("AZURE_DEVOPS_PAT", raising=False)
     monkeypatch.delenv("AZURE_DEVOPS_ORG_URL", raising=False)
-    with pytest.raises(SystemExit) as exc_info:
-        main([])
+    with patch("azure_sprint_stats.config.load_dotenv"):
+        with pytest.raises(SystemExit) as exc_info:
+            main([])
     assert exc_info.value.code == 1
 
 
