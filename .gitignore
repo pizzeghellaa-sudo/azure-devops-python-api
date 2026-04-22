@@ -302,3 +302,8 @@ vsts/build/bdist.win32/
 
 # ignore private folder for testing reported issues
 issues/
+
+# Azure Sprint Stats
+.env
+output/
+.claude/

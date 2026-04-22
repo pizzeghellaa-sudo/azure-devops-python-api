@@ -2,8 +2,9 @@ import logging
 from datetime import datetime
 from typing import List, Optional
 
-from azure.devops.connection import Connection
 from azure.devops.v7_1.work.models import TeamContext
+from azure.devops.v7_1.work.work_client import WorkClient
+from azure.devops.v7_1.work_item_tracking.work_item_tracking_client import WorkItemTrackingClient
 from msrest.authentication import BasicAuthentication
 
 from .config import Config
@@ -42,7 +43,12 @@ def _team_name(project: str, config: Config) -> str:
 def _work_item_from_api(raw, sprint_name: str, project: str) -> WorkItem:
     fields = raw.fields
     assigned_ref = fields.get("System.AssignedTo")
-    assigned_to = assigned_ref.display_name if assigned_ref else "Unassigned"
+    if assigned_ref is None:
+        assigned_to = "Unassigned"
+    elif isinstance(assigned_ref, dict):
+        assigned_to = assigned_ref.get("displayName") or "Unassigned"
+    else:
+        assigned_to = assigned_ref.display_name or "Unassigned"
     story_points = fields.get("Microsoft.VSTS.Scheduling.StoryPoints") or 0.0
 
     return WorkItem(
@@ -62,9 +68,9 @@ def _work_item_from_api(raw, sprint_name: str, project: str) -> WorkItem:
 
 def fetch_sprint_summaries(config: Config) -> List[SprintSummary]:
     credentials = BasicAuthentication("", config.pat)
-    connection = Connection(base_url=config.org_url, creds=credentials)
-    work_client = connection.clients.get_work_client()
-    wit_client = connection.clients.get_work_item_tracking_client()
+    base_url = config.org_url.rstrip("/") + "/"
+    work_client = WorkClient(base_url=base_url, creds=credentials)
+    wit_client = WorkItemTrackingClient(base_url=base_url, creds=credentials)
 
     summaries = []
     for project in config.projects:
@@ -97,10 +103,11 @@ def _fetch_project_sprints(project, config, work_client, wit_client) -> List[Spr
         )
         iterations.extend(past[: config.past_sprints])
 
+    fields = list(WORK_ITEM_FIELDS)  # mutable — shrinks if a field is unavailable
     summaries = []
     for iteration in iterations:
         try:
-            summary = _fetch_iteration(project, iteration, team_context, work_client, wit_client)
+            summary = _fetch_iteration(project, iteration, team_context, work_client, wit_client, fields)
             if summary:
                 summaries.append(summary)
         except Exception as exc:
@@ -109,7 +116,7 @@ def _fetch_project_sprints(project, config, work_client, wit_client) -> List[Spr
     return summaries
 
 
-def _fetch_iteration(project, iteration, team_context, work_client, wit_client) -> Optional[SprintSummary]:
+def _fetch_iteration(project, iteration, team_context, work_client, wit_client, fields: list) -> Optional[SprintSummary]:
     iteration_items = work_client.get_iteration_work_items(team_context, iteration.id)
     if not iteration_items or not iteration_items.work_item_relations:
         return None
@@ -119,9 +126,18 @@ def _fetch_iteration(project, iteration, team_context, work_client, wit_client) 
     work_items = []
     for i in range(0, len(item_ids), 200):
         chunk = item_ids[i : i + 200]
-        batch = wit_client.get_work_items(
-            ids=chunk, fields=WORK_ITEM_FIELDS, error_policy="omit"
-        )
+        try:
+            batch = wit_client.get_work_items(ids=chunk, fields=fields, error_policy="omit")
+        except Exception as exc:
+            if "System.ActivatedDate" in fields and "TF51535" in str(exc):
+                fields.remove("System.ActivatedDate")
+                logger.info(
+                    f"Field 'System.ActivatedDate' unavailable in '{project}'; "
+                    "cycle time will not be computed for this project"
+                )
+                batch = wit_client.get_work_items(ids=chunk, fields=fields, error_policy="omit")
+            else:
+                raise
         for raw in batch or []:
             try:
                 work_items.append(_work_item_from_api(raw, iteration.name, project))
