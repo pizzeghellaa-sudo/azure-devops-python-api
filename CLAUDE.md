@@ -116,3 +116,11 @@ Items missing either date are excluded from cycle time calculations.
 ## Design Spec
 
 Full design document: `docs/superpowers/specs/2026-04-22-azure-sprint-stats-design.md`
+
+## Execution
+ To use the utility, copy .env.example to .env, fill in your PAT and org details, then:
+
+  python -m azure_sprint_stats                      # current sprint, all formats
+  python -m azure_sprint_stats --past 3             # include last 3 sprints
+  python -m azure_sprint_stats --format csv json    # specific formats only
+
